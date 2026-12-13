@@ -29,7 +29,7 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <section id="entry" hidden>
 <div class="panel"><div>研究ID：<strong id="displayId"></strong></div><div>機器順序：<strong id="displaySeq"></strong></div><p id="progress" class="small"></p></div>
 <div class="row"><div><label for="trial">実施順序</label><select id="trial"></select></div><div><label for="phase">測定時点</label><select id="phase"><option value="before">測定前（初回のみ）</option><option value="after">測定後</option></select></div></div>
-<div class="panel" id="selection"></div>
+<div class="panel" id="selection"></div><button class="secondary" id="nextParticipant">次の被験者へ（研究ID変更）</button>
 <div id="questions"></div>
 <div id="status" class="status" role="status" aria-live="polite">項目を入力してください。</div>
 <button id="submit">回答をサーバーへ保存</button>
@@ -160,6 +160,15 @@ $("submit").addEventListener("click",()=>{
  state.pending[k]={research_id:state.id,condition:condition,trial_order:order,phase:phase,ratings:vals.slice()};
  if(!persist()){delete state.pending[k];return}
  render();flush();
+});
+$("nextParticipant").addEventListener("click",()=>{
+ if(sending||Object.keys(state.pending).length||Object.keys(state.conflict).length){alert("未確認の送信があります。保存状況を確認してください。");return}
+ if(!confirm("現在の回答を終了し、次の研究IDを入力しますか？サーバー保存済みの回答は残ります。"))return;
+ const previous=state;
+ state={id:"",seq:"",drafts:{},pending:{},saved:{},conflict:{}};
+ if(!persist()){state=previous;return}
+ $("rid").value="";$("seq").value="ACBDE";$("trial").value="1";$("phase").value="before";
+ $("entry").hidden=true;$("setup").hidden=false;$("rid").focus();
 });
 $("retry").addEventListener("click",flush);
 window.addEventListener("online",flush);
