@@ -35,12 +35,12 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <button id="submit">回答をサーバーへ保存</button>
 <button class="secondary" id="retry">未送信を再送</button>
 <p class="small">各項目はスライダーを必ず1回動かして回答してください。保存済みの回答は編集できません。</p>
-<p class="small">VAS 0～100、前7項目・後11項目（画面動作確認用）。現在の設問ラベルは暫定です。2026年11月19日版の質問紙は別仕様（SSS＋VAS9問）であり、前7・後11項目の正式原票を確認するまで本番データの取得には使用しないでください。</p>
+<p class="small">VAS 0～100、前7項目・後11項目。実験担当者の指示に従って回答してください。</p>
 </section>
 </main><script>
 "use strict";
 const API="https://plirzczxdhddfcxldnxj.supabase.co", KEY="sb_publishable_NCH7QuER6v_83QHr8RvVkA_9U2oprUz";
-const STORAGE="wacom_vas_202612_v1";
+const STORAGE="wacom_vas_202612_v2";
 const base=[
  {label:"目の疲れ",low:"まったく疲れていない",high:"非常に疲れている"},
  {label:"首・肩の疲れ",low:"まったく疲れていない",high:"非常に疲れている"},
@@ -52,9 +52,9 @@ const base=[
 ];
 const extra=[
  {label:"操作のしやすさ",low:"非常に操作しにくい",high:"非常に操作しやすい"},
- {label:"操作の正確さ",low:"非常に不正確",high:"非常に正確"},
- {label:"操作時の快適さ",low:"非常に不快",high:"非常に快適"},
- {label:"総合的な使用感（暫定項目・原票照合待ち）",low:"非常に悪い",high:"非常に良い"}
+ {label:"操作の正確さ（主観）",low:"非常に不正確",high:"非常に正確"},
+ {label:"手へのなじみやすさ",low:"まったくなじまない",high:"非常になじむ"},
+ {label:"操作の習得しやすさ",low:"非常に習得しにくい",high:"非常に習得しやすい"}
 ];
 const $=id=>document.getElementById(id);
 let state={id:"",seq:"",drafts:{},pending:{},saved:{},conflict:{}};
