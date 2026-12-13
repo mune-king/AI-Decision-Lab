@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wacom VAS 調査 | AI Decision Lab</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;color:#1b2e42;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0}main{max-width:780px;margin:20px auto;padding:20px;background:#fff;border-radius:14px;box-shadow:0 2px 12px #20304918}
+h1{font-size:1.55rem;margin:.2em 0}h2{font-size:1.2rem}p{line-height:1.6}label{display:block;font-weight:600;margin:.8rem 0 .3rem}
+input[type=text],select{padding:12px;font-size:1rem;border:1px solid #a9b8c7;border-radius:9px;width:100%;background:white}
+button{font:inherit;padding:12px 16px;border:0;border-radius:9px;cursor:pointer;background:#155c90;color:white;font-weight:650}
+button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;color:#214661}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{padding:15px;background:#f4f8fc;border:1px solid #dce6ef;border-radius:10px;margin:16px 0}
+.small{font-size:.89rem;color:#506376}.status{padding:12px;background:#e8f3ee;border-radius:8px;margin:12px 0;white-space:pre-wrap}
+.vas{margin:14px 0;padding:15px;background:#f8fafc;border:1px solid #d9e1e8;border-radius:10px}
+.vas label{margin:0 0 9px}.vas input[type=range]{width:100%;height:34px;accent-color:#126c9f}
+.endpoints{display:flex;justify-content:space-between;font-size:.86rem;color:#516071}
+.value{font-weight:700;color:#146594;float:right}#entry[hidden],#setup[hidden]{display:none}
+.warning{background:#fff5e8;border:1px solid #eccbaa;padding:12px;border-radius:8px}
+@media(max-width:500px){main{margin:0;padding:14px;border-radius:0}.row{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>Wacom 実験・VASアンケート</h1>
+<p class="small">研究IDと割付順序は初回のみ登録します。回答途中は端末内に自動保存され、送信失敗時は自動で再送を試みます。</p>
+<section id="setup">
+<h2>初回設定</h2>
+<label for="rid">研究ID（氏名・学籍番号ではありません）</label><input id="rid" type="text" maxlength="64" autocomplete="off" placeholder="例：R001">
+<label for="seq">実験機器の割付順序（例：ACBDE）</label><input id="seq" type="text" maxlength="5" value="ACBDE" autocapitalize="characters" spellcheck="false">
+<p class="small">A～Eを各1回、計5文字で入力してください。Eは任意条件（ViXion）です。順序は研究IDごとに固定します。</p>
+<button id="start">設定を保存して開始</button>
+</section>
+<section id="entry" hidden>
+<div class="panel"><div>研究ID：<strong id="displayId"></strong></div><div>機器順序：<strong id="displaySeq"></strong></div><p id="progress" class="small"></p></div>
+<div class="row"><div><label for="trial">実施順序</label><select id="trial"></select></div><div><label for="phase">測定時点</label><select id="phase"><option value="before">測定前（初回のみ）</option><option value="after">測定後</option></select></div></div>
+<div class="panel" id="selection"></div>
+<div id="questions"></div>
+<div id="status" class="status" role="status" aria-live="polite">項目を入力してください。</div>
+<button id="submit">回答をサーバーへ保存</button>
+<button class="secondary" id="retry">未送信を再送</button>
+<p class="small">各項目はスライダーを必ず1回動かして回答してください。保存済みの回答は編集できません。</p>
+<p class="small">VAS 0～100、前7項目・後11項目。11番目の追加項目は正式な設問原票との照合が未完了のため暫定表示です。</p>
+</section>
+</main><script>
+"use strict";
+const API="https://plirzczxdhddfcxldnxj.supabase.co", KEY="sb_publishable_NCH7QuER6v_83QHr8RvVkA_9U2oprUz";
+const STORAGE="wacom_vas_202612_v1";
+const base=[
+ {label:"目の疲れ",low:"まったく疲れていない",high:"非常に疲れている"},
+ {label:"首・肩の疲れ",low:"まったく疲れていない",high:"非常に疲れている"},
+ {label:"腰・背中の疲れ",low:"まったく疲れていない",high:"非常に疲れている"},
+ {label:"手・手首の疲れ",low:"まったく疲れていない",high:"非常に疲れている"},
+ {label:"眠気",low:"まったく眠くない",high:"非常に眠い"},
+ {label:"ストレス",low:"まったく感じない",high:"非常に強い"},
+ {label:"集中度",low:"まったく集中できない",high:"非常によく集中できる"}
+];
+const extra=[
+ {label:"操作のしやすさ",low:"非常に操作しにくい",high:"非常に操作しやすい"},
+ {label:"操作の正確さ",low:"非常に不正確",high:"非常に正確"},
+ {label:"操作時の快適さ",low:"非常に不快",high:"非常に快適"},
+ {label:"総合的な使用感（暫定項目・原票照合待ち）",low:"非常に悪い",high:"非常に良い"}
+];
+const $=id=>document.getElementById(id);
+let state={id:"",seq:"",drafts:{},pending:{},saved:{},conflict:{}};
+let sending=false;let retryTimer=null;let active="";
+function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(state));return true}catch(e){$("status").textContent="端末への一時保存に失敗しました。データを残せません。";return false}}
+try{const old=JSON.parse(localStorage.getItem(STORAGE)||"null");if(old&&typeof old==="object"&&old.id&&/^[A-E]{5}$/.test(old.seq))state=Object.assign(state,old)}catch(e){}
+function payloadKey(){return state.id+"|"+$("trial").value+"|"+$("phase").value}
+function specs(){return $("phase").value==="before"?base:base.concat(extra)}
+function updateProgress(){
+ const keys=Object.keys(state.saved);$("progress").textContent="保存完了："+keys.length+"件 / 最大6件 （初回前＋A～D後＋任意E後）";
+}
+function render(){
+ if(!state.id)return;
+ $("setup").hidden=true;$("entry").hidden=false;
+ $("displayId").textContent=state.id;$("displaySeq").textContent=state.seq.split("").join(" → ");
+ const n=Number($("trial").value),phase=$("phase").value;
+ if(phase==="before"&&n!==1){$("trial").value="1"}
+ const idx=Number($("trial").value)-1,condition=state.seq[idx];
+ const isE=condition==="E";
+ $("selection").textContent="実施順序 "+(idx+1)+" ／ 機器 "+condition+" ／ "+(phase==="before"?"初回ベースライン（7項目）":"作業後（11項目）")+(isE?" ／ 任意条件 E（ViXion）":"");
+ active=payloadKey();
+ const arr=specs(),values=state.drafts[active]||Array(arr.length).fill(null);
+ const locked=!!(state.saved[active]||state.pending[active]||state.conflict[active]);
+ const wrap=$("questions");wrap.replaceChildren();
+ arr.forEach((q,i)=>{
+  const div=document.createElement("div");div.className="vas";
+  const label=document.createElement("label");label.textContent=(i+1)+". "+q.label;label.htmlFor="q"+i;
+  const value=document.createElement("span");value.className="value";value.textContent=values[i]===null?"未回答":values[i]+" / 100";label.append(value);
+  const slider=document.createElement("input");slider.type="range";slider.id="q"+i;slider.min="0";slider.max="100";slider.step="1";
+  slider.value=values[i]===null?"50":String(values[i]);slider.disabled=locked;
+  slider.addEventListener("input",()=>{
+   if(locked)return;const current=state.drafts[active]||Array(arr.length).fill(null);
+   current[i]=Number(slider.value);state.drafts[active]=current;value.textContent=current[i]+" / 100";
+   persist();updateStatus();
+  });
+  const ends=document.createElement("div");ends.className="endpoints";
+  const l=document.createElement("span"),h=document.createElement("span");l.textContent="0："+q.low;h.textContent="100："+q.high;
+  ends.append(l,h);div.append(label,slider,ends);wrap.append(div);
+ });
+ $("submit").disabled=locked;
+ updateProgress();updateStatus();
+}
+function updateStatus(){
+ const k=payloadKey(),data=state.drafts[k]||[];
+ let message="";
+ if(state.saved[k])message="サーバー保存済み（HTTP成功応答を確認）。この回答は編集できません。";
+ else if(state.conflict[k])message="同じ研究ID・実施順序・前後が既に登録されています。内容の一致は確認できないため管理者照合が必要です。";
+ else if(state.pending[k])message="回答を一時保存しました。サーバー確認待ち（未送信または再送中）です。";
+ else message="回答済み "+data.filter(x=>Number.isInteger(x)).length+" / "+specs().length+"項目。未回答が残っていると送信できません。";
+ $("status").textContent=message;
+}
+async function flush(){
+ if(sending)return;sending=true;clearTimeout(retryTimer);retryTimer=null;
+ try{
+  for(const k of Object.keys(state.pending)){
+   const entry=state.pending[k];
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),15000);
+   try{
+    const res=await fetch(API+"/rest/v1/wacom_survey_202612",{
+      method:"POST",headers:{"apikey":KEY,"Content-Type":"application/json","Prefer":"return=minimal"},
+      body:JSON.stringify(entry),signal:ctrl.signal});
+    if(res.status===201||res.status===204){
+      state.saved[k]=true;delete state.pending[k];persist();
+    }else{
+      const body=await res.text();
+      if(res.status===409){
+       state.conflict[k]=true;delete state.pending[k];persist();
+      }else{throw new Error("HTTP "+res.status+": "+body.slice(0,160))}
+    }
+   }catch(e){console.warn("Wacom VAS send failed",e);break}
+   finally{clearTimeout(timeout);if(state.id)updateStatus()}
+  }
+ }finally{
+  sending=false;if(state.id)render();
+  if(Object.keys(state.pending).length){retryTimer=setTimeout(flush,10000)}
+ }
+}
+$("start").addEventListener("click",()=>{
+ const id=$("rid").value.trim(),seq=$("seq").value.trim().toUpperCase();
+ if(!/^[A-Za-z0-9_-]{2,64}$/.test(id)){alert("研究IDは英数字・ハイフン・下線の2～64文字で入力してください。");return}
+ if(seq.length!==5||new Set(seq.split("")).size!==5||!seq.split("").every(x=>"ABCDE".includes(x))){alert("割付順序はA～Eを各1回、5文字で入力してください。");return}
+ state.id=id;state.seq=seq;persist();render();
+});
+$("trial").addEventListener("change",()=>{if($("phase").value==="before"&&$("trial").value!=="1")$("phase").value="after";render()});
+$("phase").addEventListener("change",render);
+$("submit").addEventListener("click",()=>{
+ const k=payloadKey(),vals=state.drafts[k];
+ if(state.saved[k]||state.pending[k]||state.conflict[k]){updateStatus();return}
+ if(!vals||vals.length!==specs().length||vals.some(v=>!Number.isInteger(v)||v<0||v>100)){
+  alert("全項目を0～100で回答してください。");return;
+ }
+ if(!persist())return;
+ const order=Number($("trial").value),phase=$("phase").value,condition=state.seq[order-1];
+ state.pending[k]={research_id:state.id,condition:condition,trial_order:order,phase:phase,ratings:vals.slice()};
+ if(!persist()){delete state.pending[k];return}
+ render();flush();
+});
+$("retry").addEventListener("click",flush);
+window.addEventListener("online",flush);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)flush()});
+window.addEventListener("beforeunload",e=>{if(Object.keys(state.pending).length){e.preventDefault();e.returnValue=""}});
+for(let i=1;i<=5;i++){const o=document.createElement("option");o.value=String(i);o.textContent=String(i)+"回目";$("trial").append(o)}
+if(state.id)render();
+flush();
+</script></body></html>
