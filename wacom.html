@@ -23,7 +23,7 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <h2>初回設定</h2>
 <label for="rid">研究ID（氏名・学籍番号ではありません）</label><input id="rid" type="text" maxlength="64" autocomplete="off" placeholder="例：R001">
 <label for="seq">実験機器の割付順序（例：ACBDE）</label><input id="seq" type="text" maxlength="5" value="ACBDE" autocapitalize="characters" spellcheck="false">
-<p class="small">A～Dの実施順序に続けてEを置いた5文字を入力してください。Eは任意条件（ViXion）です。順序は研究IDごとに固定します。</p>
+<p class="small">A～Dの実施順序に続けてEを置いた5文字を入力してください。Eは任意の追加条件です。順序は研究IDごとに固定します。</p>
 <button id="start">設定を保存して開始</button>
 </section>
 <section id="entry" hidden>
@@ -35,7 +35,7 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <button id="submit">回答をサーバーへ保存</button>
 <button class="secondary" id="retry">未送信を再送</button>
 <p class="small">各項目はスライダーを必ず1回動かして回答してください。保存済みの回答は編集できません。</p>
-<p class="small">VAS 0～100、前7項目・後11項目。追加4項目のうち「総合的な使用感」は暫定です。正式な設問原票との照合が未完了です。</p>
+<p class="small">VAS 0～100、前7項目・後11項目（画面動作確認用）。現在の設問ラベルは暫定です。2026年11月19日版の質問紙は別仕様（SSS＋VAS9問）であり、前7・後11項目の正式原票を確認するまで本番データの取得には使用しないでください。</p>
 </section>
 </main><script>
 "use strict";
@@ -74,7 +74,7 @@ function render(){
  if(phase==="before"&&n!==1){$("trial").value="1"}
  const idx=Number($("trial").value)-1,condition=state.seq[idx];
  const isE=condition==="E";
- $("selection").textContent="実施順序 "+(idx+1)+" ／ 機器 "+condition+" ／ "+(phase==="before"?"初回ベースライン（7項目）":"作業後（11項目）")+(isE?" ／ 任意条件 E（ViXion）":"");
+ $("selection").textContent="実施順序 "+(idx+1)+" ／ 機器 "+condition+" ／ "+(phase==="before"?"初回ベースライン（7項目）":"作業後（11項目）")+(isE?" ／ 任意条件 E":"");
  active=payloadKey();
  const arr=specs(),values=state.drafts[active]||Array(arr.length).fill(null);
  const locked=!!(state.saved[active]||state.pending[active]||state.conflict[active]);
