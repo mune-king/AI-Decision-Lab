@@ -23,7 +23,7 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <h2>初回設定</h2>
 <label for="rid">研究ID（氏名・学籍番号ではありません）</label><input id="rid" type="text" maxlength="64" autocomplete="off" placeholder="例：R001">
 <label for="seq">実験機器の割付順序（例：ACBDE）</label><input id="seq" type="text" maxlength="5" value="ACBDE" autocapitalize="characters" spellcheck="false">
-<p class="small">A～Eを各1回、計5文字で入力してください。Eは任意条件（ViXion）です。順序は研究IDごとに固定します。</p>
+<p class="small">A～Dの実施順序に続けてEを置いた5文字を入力してください。Eは任意条件（ViXion）です。順序は研究IDごとに固定します。</p>
 <button id="start">設定を保存して開始</button>
 </section>
 <section id="entry" hidden>
@@ -35,7 +35,7 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <button id="submit">回答をサーバーへ保存</button>
 <button class="secondary" id="retry">未送信を再送</button>
 <p class="small">各項目はスライダーを必ず1回動かして回答してください。保存済みの回答は編集できません。</p>
-<p class="small">VAS 0～100、前7項目・後11項目。11番目の追加項目は正式な設問原票との照合が未完了のため暫定表示です。</p>
+<p class="small">VAS 0～100、前7項目・後11項目。追加4項目のうち「総合的な使用感」は暫定です。正式な設問原票との照合が未完了です。</p>
 </section>
 </main><script>
 "use strict";
@@ -135,7 +135,7 @@ async function flush(){
 $("start").addEventListener("click",()=>{
  const id=$("rid").value.trim(),seq=$("seq").value.trim().toUpperCase();
  if(!/^[A-Za-z0-9_-]{2,64}$/.test(id)){alert("研究IDは英数字・ハイフン・下線の2～64文字で入力してください。");return}
- if(seq.length!==5||new Set(seq.split("")).size!==5||!seq.split("").every(x=>"ABCDE".includes(x))){alert("割付順序はA～Eを各1回、5文字で入力してください。");return}
+ if(seq.length!==5||seq[4]!=="E"||new Set(seq.slice(0,4).split("")).size!==4||!seq.slice(0,4).split("").every(x=>"ABCD".includes(x))){alert("割付順序はA～Dを各1回、最後にEを置いた5文字で入力してください。例：ACBDE");return}
  state.id=id;state.seq=seq;persist();render();
 });
 $("trial").addEventListener("change",()=>{if($("phase").value==="before"&&$("trial").value!=="1")$("phase").value="after";render()});
