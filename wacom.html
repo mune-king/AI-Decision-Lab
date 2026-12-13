@@ -34,7 +34,7 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <div id="status" class="status" role="status" aria-live="polite">項目を入力してください。</div>
 <button id="submit">回答をサーバーへ保存</button>
 <button class="secondary" id="retry">未送信を再送</button>
-<p class="small">各項目はスライダーを必ず1回動かして回答してください。保存済みの回答は編集できません。</p>
+<p class="small">前回の回答値を引き継ぎます。変化した項目だけ調整し、全項目を確認して保存してください。初めての項目は50から調整できます。保存済みの回答は編集できません。</p>
 <p class="small">VAS 0～100、前7項目・後11項目。実験担当者の指示に従って回答してください。</p>
 </section>
 </main><script>
@@ -76,7 +76,16 @@ function render(){
  const isE=condition==="E";
  $("selection").textContent="実施順序 "+(idx+1)+" ／ 機器 "+condition+" ／ "+(phase==="before"?"初回ベースライン（7項目）":"作業後（11項目）")+(isE?" ／ 任意条件 E":"");
  active=payloadKey();
- const arr=specs(),values=state.drafts[active]||Array(arr.length).fill(null);
+ const arr=specs();
+ if(!state.drafts[active]){
+  const order=Number($("trial").value);
+  const prior=phase==="after"?(order===1?state.id+"|1|before":state.id+"|"+(order-1)+"|after"):null;
+  const prev=prior&&state.saved[prior]?state.drafts[prior]:null;
+  state.drafts[active]=arr.map((_,i)=>Number.isInteger(prev?.[i])?prev[i]:50);
+  persist();
+ }
+ const values=state.drafts[active].map(v=>Number.isInteger(v)?v:50);
+ if(!state.saved[active]&&!state.pending[active]&&!state.conflict[active]){state.drafts[active]=values;persist();}
  const locked=!!(state.saved[active]||state.pending[active]||state.conflict[active]);
  const wrap=$("questions");wrap.replaceChildren();
  arr.forEach((q,i)=>{
@@ -103,7 +112,7 @@ function updateStatus(){
  if(state.saved[k])message="サーバー保存済み（HTTP成功応答を確認）。この回答は編集できません。";
  else if(state.conflict[k])message="同じ研究ID・実施順序・前後が既に登録されています。内容の一致は確認できないため管理者照合が必要です。";
  else if(state.pending[k])message="回答を一時保存しました。サーバー確認待ち（未送信または再送中）です。";
- else message="回答済み "+data.filter(x=>Number.isInteger(x)).length+" / "+specs().length+"項目。未回答が残っていると送信できません。";
+ else message="全 "+specs().length+" 項目の数値を確認し、変化した項目だけ調整して保存してください。";
  $("status").textContent=message;
 }
 async function flush(){
