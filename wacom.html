@@ -35,7 +35,7 @@ button:disabled{background:#a4acb5;cursor:default}.secondary{background:#e8eff5;
 <button id="submit">回答をサーバーへ保存</button>
 <button class="secondary" id="retry">未送信を再送</button>
 <p class="small">前回の回答値を引き継ぎます。変化した項目だけ調整し、全項目を確認して保存してください。初めての項目は50から調整できます。保存済みの回答は編集できません。</p>
-<p class="small">VAS 0～100、前7項目・後11項目。実験担当者の指示に従って回答してください。</p>
+<p class="small">VAS 0～100、前7項目・後12項目。実験担当者の指示に従って回答してください。</p>
 </section>
 </main><script>
 "use strict";
@@ -54,7 +54,8 @@ const extra=[
  {label:"操作のしやすさ",low:"非常に操作しにくい",high:"非常に操作しやすい"},
  {label:"操作の正確さ（主観）",low:"非常に不正確",high:"非常に正確"},
  {label:"手へのなじみやすさ",low:"まったくなじまない",high:"非常になじむ"},
- {label:"操作の習得しやすさ",low:"非常に習得しにくい",high:"非常に習得しやすい"}
+ {label:"操作の習得しやすさ",low:"非常に習得しにくい",high:"非常に習得しやすい"},
+ {label:"操作したスマートデバイスのキー間隔はどう感じましたか？",low:"狭すぎる",mid:"適切",high:"広すぎる"}
 ];
 const $=id=>document.getElementById(id);
 let state={id:"",seq:"",drafts:{},pending:{},saved:{},conflict:{}};
@@ -74,7 +75,7 @@ function render(){
  if(phase==="before"&&n!==1){$("trial").value="1"}
  const idx=Number($("trial").value)-1,condition=state.seq[idx];
  const isE=condition==="E";
- $("selection").textContent="実施順序 "+(idx+1)+" ／ 機器 "+condition+" ／ "+(phase==="before"?"初回ベースライン（7項目）":"作業後（11項目）")+(isE?" ／ 任意条件 E":"");
+ $("selection").textContent="実施順序 "+(idx+1)+" ／ 機器 "+condition+" ／ "+(phase==="before"?"初回ベースライン（7項目）":"作業後（12項目）")+(isE?" ／ 任意条件 E":"");
  active=payloadKey();
  const arr=specs();
  if(!state.drafts[active]){
@@ -84,14 +85,15 @@ function render(){
   state.drafts[active]=arr.map((_,i)=>Number.isInteger(prev?.[i])?prev[i]:50);
   persist();
  }
- const values=state.drafts[active].map(v=>Number.isInteger(v)?v:50);
+ const lockedOld=!!(state.saved[active]||state.pending[active]||state.conflict[active]);
+ const values=arr.map((_,i)=>Number.isInteger(state.drafts[active][i])?state.drafts[active][i]:(lockedOld?null:50));
  if(!state.saved[active]&&!state.pending[active]&&!state.conflict[active]){state.drafts[active]=values;persist();}
  const locked=!!(state.saved[active]||state.pending[active]||state.conflict[active]);
  const wrap=$("questions");wrap.replaceChildren();
  arr.forEach((q,i)=>{
   const div=document.createElement("div");div.className="vas";
   const label=document.createElement("label");label.textContent=(i+1)+". "+q.label;label.htmlFor="q"+i;
-  const value=document.createElement("span");value.className="value";value.textContent=values[i]===null?"未回答":values[i]+" / 100";label.append(value);
+  const value=document.createElement("span");value.className="value";value.textContent=values[i]===null?"未収集":values[i]+" / 100";label.append(value);
   const slider=document.createElement("input");slider.type="range";slider.id="q"+i;slider.min="0";slider.max="100";slider.step="1";
   slider.value=values[i]===null?"50":String(values[i]);slider.disabled=locked;
   slider.addEventListener("input",()=>{
@@ -101,7 +103,7 @@ function render(){
   });
   const ends=document.createElement("div");ends.className="endpoints";
   const l=document.createElement("span"),h=document.createElement("span");l.textContent="0："+q.low;h.textContent="100："+q.high;
-  ends.append(l,h);div.append(label,slider,ends);wrap.append(div);
+  ends.append(l);if(q.mid){const m=document.createElement("span");m.textContent="50："+q.mid;ends.append(m)}ends.append(h);div.append(label,slider,ends);wrap.append(div);
  });
  $("submit").disabled=locked;
  updateProgress();updateStatus();
